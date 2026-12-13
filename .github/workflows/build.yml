@@ -14,29 +14,32 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # Android SDK уже есть на раннере ubuntu-latest, отдельный
+      # android-actions/setup-android не нужен и раньше падал.
       - name: Install SDK packages
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      # Без секретов: APK собирается в статическом режиме (cameras.json).
-      # Переменная ACTION_BUILD отключает генерацию portal.json, чтобы
-      # секреты вообще не участвовали в сборке.
       - name: Build debug APK
         env:
+          # Без секретов: portal.json генерируется с пустым логином,
+          # приложение собирается в статическом режиме (cameras.json).
           ACTION_BUILD: "1"
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK

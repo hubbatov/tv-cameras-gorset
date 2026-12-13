@@ -1,0 +1,22 @@
+*.iml
+.gradle/
+local.properties
+.idea/
+.DS_Store
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+
+# Секреты: реальные данные портала и ключи подписи
+portal.json
+portal.local.json
+*.jks
+*.keystore
+keystore.properties
+.env
+
+# Служебные файлы Kotlin/Gradle
+.kotlin/

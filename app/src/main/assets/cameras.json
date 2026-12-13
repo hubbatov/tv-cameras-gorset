@@ -1,0 +1,28 @@
+{
+  "cameras": [
+    {
+      "id": "cam-1",
+      "name": "Камера 1",
+      "url": "",
+      "type": "hls"
+    },
+    {
+      "id": "cam-2",
+      "name": "Камера 2",
+      "url": "",
+      "type": "hls"
+    },
+    {
+      "id": "cam-3",
+      "name": "Камера 3",
+      "url": "",
+      "type": "rtsp"
+    },
+    {
+      "id": "cam-4",
+      "name": "Камера 4",
+      "url": "",
+      "type": "rtsp"
+    }
+  ]
+}

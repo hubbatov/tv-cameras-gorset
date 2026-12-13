@@ -1,0 +1,13 @@
+# Скопируйте в local.properties и заполните своими значениями.
+# local.properties не коммитится (см. .gitignore).
+
+# Путь к Android SDK
+sdk.dir=/path/to/Android/Sdk
+
+# Данные портала видеонаблюдения.
+# Из них при сборке генерируется assets/portal.json (см. задачу generatePortalConfig).
+portal.baseUrl=http://forpost.gorcom.ru
+portal.login=YOUR_LOGIN
+portal.password=YOUR_PASSWORD
+portal.objectId=71
+portal.objectName=Ваш объект

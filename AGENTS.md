@@ -66,7 +66,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n dev.rikhubbatov.tvcameras/.MainActivity
 ```
 
-CI: `.github/workflows/build.yml` собирает debug APK без секретов.
+CI: `.github/workflows/build.yml` собирает debug APK на push в `master`/`main`,
+на pull request и вручную (`workflow_dispatch`). В CI задаётся `ACTION_BUILD=1` —
+`portal.json` генерируется с пустым логином, приложение откатывается на
+`cameras.json`, секреты в сборку не попадают.
 
 ## Секреты
 
@@ -101,10 +104,10 @@ adb shell run-as dev.rikhubbatov.tvcameras sh -c 'cat /sdcard/portal.json > file
    (только первая страница, 6 камер). Парсим не regex, а поиском с балансом скобок
    (`PortalClient.extractCamerasArray`). Ссылки `view.html?object=NN` в боковом меню —
    список объектов (`PortalClient.loadObjects`, `object=0` пропускаем).
-3. `GET /account/default/cameras?page=N&pageSize=100&searchText=` — все камеры
-   **текущего объекта сессии** постранично (JSON `cameras`, `count`).
-   Чтобы получить камеры другого объекта, сначала заходим на `view.html?object=NN`,
-   затем листаем `default/cameras` до `count` (`PortalClient.loadObjectCameras`).
+3. `GET /account/default/cameras?object=<id>&page=N&pageSize=100&searchText=` — все камеры
+   **заданного объекта** постранично (JSON `cameras`, `count`). Параметр `object`
+   понимается напрямую, поэтому сессию переключать не нужно; `loadObjectCameras`
+   листает страницы до `count`.
 4. `GET /account/camera/<id>/url.html` → JSON `{"Error":false,"URL":"http://.../rtsp/..."}`.
    Ссылка — временный токен (новые соединения после ~2–3 минут уже не открываются),
    но **уже установленное соединение живёт долго** (проверено 5+ минут).

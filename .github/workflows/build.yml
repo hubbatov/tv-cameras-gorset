@@ -2,8 +2,9 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [master, main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,7 +31,12 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # Без секретов: APK собирается в статическом режиме (cameras.json).
+      # Переменная ACTION_BUILD отключает генерацию portal.json, чтобы
+      # секреты вообще не участвовали в сборке.
       - name: Build debug APK
+        env:
+          ACTION_BUILD: "1"
         run: ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK

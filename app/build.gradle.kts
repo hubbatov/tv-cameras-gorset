@@ -29,6 +29,12 @@ val portalObjectId = localOrEnv(localProps, "portal.objectId", "PORTAL_OBJECT_ID
     .ifBlank { "0" }
 val portalObjectName = localOrEnv(localProps, "portal.objectName", "PORTAL_OBJECT_NAME")
 
+/**
+ * Сборка в CI (ACTION_BUILD=1) идёт без секретов: portal.json получается
+ * с пустым логином, и приложение откатывается на статический cameras.json.
+ */
+val ciBuild = System.getenv("ACTION_BUILD")?.isNotBlank() == true
+
 val generatedPortalAssets = layout.buildDirectory.dir("generated/portalAssets")
 
 val generatePortalConfig = tasks.register("generatePortalConfig") {
@@ -42,8 +48,8 @@ val generatePortalConfig = tasks.register("generatePortalConfig") {
         val content = buildString {
             appendLine("{")
             appendLine("  \"baseUrl\": \"${escape(portalBaseUrl)}\",")
-            appendLine("  \"login\": \"${escape(portalLogin)}\",")
-            appendLine("  \"password\": \"${escape(portalPassword)}\",")
+            appendLine("  \"login\": \"${escape(if (ciBuild) "" else portalLogin)}\",")
+            appendLine("  \"password\": \"${escape(if (ciBuild) "" else portalPassword)}\",")
             appendLine("  \"objectId\": ${portalObjectId.toIntOrNull() ?: 0},")
             appendLine("  \"objectName\": \"${escape(portalObjectName)}\"")
             appendLine("}")

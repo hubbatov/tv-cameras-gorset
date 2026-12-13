@@ -88,8 +88,10 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`.
 Если Gradle пишет `does not provide the required capabilities: [JAVA_COMPILER]`,
 значит `JAVA_HOME` указывает на JRE — укажите полноценный JDK.
 
-CI: GitHub Actions собирает debug APK на каждый push в `main` и pull request
-(`.github/workflows/build.yml`).
+CI: GitHub Actions собирает debug APK на каждый push в `master`/`main`,
+на pull request и по кнопке Run workflow (`.github/workflows/build.yml`).
+Сборка идёт без секретов (`ACTION_BUILD=1`): в APK попадает пустой логин,
+приложение работает в статическом режиме на `cameras.json`.
 
 ## Установка на телевизор
 
@@ -110,9 +112,11 @@ adb shell am start -n dev.rikhubbatov.tvcameras/.MainActivity
 ## Как это работает
 
 1. `POST /login` — вход на портал, сессия в cookie.
-2. `GET /account/view.html?object=<id>` — переключает объект в сессии портала.
-3. `GET /account/default/cameras?page=N&pageSize=100&searchText=` — все камеры
-   объекта постранично (JSON: `cameras`, `count`).
+2. `GET /account/view.html?object=<id>` — страница объекта; в ней JS-массив
+   `cameras` (первая страница) и ссылки на другие объекты.
+3. `GET /account/default/cameras?object=<id>&page=N&pageSize=100&searchText=` —
+   все камеры **заданного** объекта постранично (JSON: `cameras`, `count`);
+   сессия портала при этом не переключается.
 4. `GET /account/camera/<id>/url.html` — временная ссылка на HTTP-FLV поток.
 5. Media3/ExoPlayer играет FLV через `ProgressiveMediaSource`.
 
@@ -134,8 +138,9 @@ adb shell am start -n dev.rikhubbatov.tvcameras/.MainActivity
 
 - Портал отдаёт камеры объекта постранично (максимум ~100 за страницу);
   приложение догружает все страницы при открытии настроек.
-- Переключение объекта в настройках меняет выбранный объект и в сессии
-  портала — если открыть сайт под тем же аккаунтом, там будет этот объект.
+- Сессия портала при выборе объекта не меняется: камеры запрашиваются
+  с явным параметром `object`, на сайте под тем же аккаунтом остаётся
+  прежний выбранный объект.
 - Поддерживаются RTSP, HTTP-FLV, HLS, DASH. MJPEG/WebRTC — нет.
 - Портал работает по HTTP; приложение разрешает cleartext-трафик.
 

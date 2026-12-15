@@ -43,7 +43,10 @@ data class PortalConfig(
                 runCatching { override.readText() }.getOrNull()?.let { return it }
             }
             return runCatching {
-                context.assets.open("portal.json").bufferedReader().use { it.readText() }
+                context.assets
+                    .open("portal.json")
+                    .bufferedReader()
+                    .use { it.readText() }
             }.getOrNull()
         }
     }

@@ -63,13 +63,14 @@ internal fun RenameDialog(
     }
 
     Column(
-        modifier = Modifier
-            .widthIn(max = 640.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF17171E))
-            .border(1.dp, Color(0xFF2E2E3A), RoundedCornerShape(16.dp))
-            .padding(24.dp),
+        modifier =
+            Modifier
+                .widthIn(max = 640.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF17171E))
+                .border(1.dp, Color(0xFF2E2E3A), RoundedCornerShape(16.dp))
+                .padding(24.dp),
     ) {
         Text(
             text = "Подпись камеры",
@@ -89,20 +90,22 @@ internal fun RenameDialog(
             value = value,
             onValueChange = { value = it.take(40) },
             singleLine = true,
-            textStyle = TextStyle(
-                color = Color.White,
-                fontSize = MaterialTheme.typography.bodyLarge.fontSize,
-            ),
+            textStyle =
+                TextStyle(
+                    color = Color.White,
+                    fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onConfirm(value.trim()) }),
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(focusRequester)
-                .clip(fieldShape)
-                .background(Color(0xFF23232C))
-                .border(1.dp, Color(0xFF3A3A48), fieldShape)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester)
+                    .clip(fieldShape)
+                    .background(Color(0xFF23232C))
+                    .border(1.dp, Color(0xFF3A3A48), fieldShape)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
         )
 
         Spacer(Modifier.height(6.dp))

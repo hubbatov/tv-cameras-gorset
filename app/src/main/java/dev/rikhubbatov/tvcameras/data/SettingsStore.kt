@@ -33,7 +33,6 @@ data class AppSettings(
  * приложение вернётся к объекту из `portal.json` и первым 6 камерам.
  */
 object SettingsStore {
-
     private const val PREFS = "settings"
     private const val KEY_DASHBOARD = "dashboard"
 
@@ -43,21 +42,22 @@ object SettingsStore {
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return null
         val array = json.optJSONArray("cameras") ?: return null
 
-        val cameras = buildList {
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val id = item.optString("id")
-                if (id.isNotBlank()) {
-                    add(
-                        SavedCamera(
-                            id = id,
-                            name = item.optString("name", "Камера"),
-                            title = item.optString("title", "").takeIf { it.isNotBlank() },
+        val cameras =
+            buildList {
+                for (i in 0 until array.length()) {
+                    val item = array.optJSONObject(i) ?: continue
+                    val id = item.optString("id")
+                    if (id.isNotBlank()) {
+                        add(
+                            SavedCamera(
+                                id = id,
+                                name = item.optString("name", "Камера"),
+                                title = item.optString("title", "").takeIf { it.isNotBlank() },
+                            ),
                         )
-                    )
+                    }
                 }
             }
-        }
         if (cameras.isEmpty()) return null
 
         return AppSettings(
@@ -67,29 +67,35 @@ object SettingsStore {
         )
     }
 
-    fun save(context: Context, settings: AppSettings) {
+    fun save(
+        context: Context,
+        settings: AppSettings,
+    ) {
         val camerasJson = JSONArray()
         settings.cameras.forEach { camera ->
             camerasJson.put(
                 JSONObject()
                     .put("id", camera.id)
                     .put("name", camera.name)
-                    .put("title", camera.title.orEmpty())
+                    .put("title", camera.title.orEmpty()),
             )
         }
-        val json = JSONObject()
-            .put("objectId", settings.objectId)
-            .put("objectName", settings.objectName)
-            .put("cameras", camerasJson)
+        val json =
+            JSONObject()
+                .put("objectId", settings.objectId)
+                .put("objectName", settings.objectName)
+                .put("cameras", camerasJson)
 
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_DASHBOARD, json.toString())
             .apply()
     }
 
     fun clear(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        context
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .remove(KEY_DASHBOARD)
             .apply()

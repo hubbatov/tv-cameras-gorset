@@ -46,22 +46,27 @@ class PortalClient(
 
     private val cookieStore = mutableMapOf<String, MutableMap<String, String>>()
 
-    private val cookieJar = object : CookieJar {
-        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-            val hostCookies = cookieStore.getOrPut(url.host) { mutableMapOf() }
-            cookies.forEach { hostCookies[it.name] = it.value }
+    private val cookieJar =
+        object : CookieJar {
+            override fun saveFromResponse(
+                url: HttpUrl,
+                cookies: List<Cookie>,
+            ) {
+                val hostCookies = cookieStore.getOrPut(url.host) { mutableMapOf() }
+                cookies.forEach { hostCookies[it.name] = it.value }
+            }
+
+            override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                val hostCookies = cookieStore[url.host] ?: return emptyList()
+                return hostCookies.mapNotNull { (name, value) -> Cookie.parse(url, "$name=$value") }
+            }
         }
 
-        override fun loadForRequest(url: HttpUrl): List<Cookie> {
-            val hostCookies = cookieStore[url.host] ?: return emptyList()
-            return hostCookies.mapNotNull { (name, value) -> Cookie.parse(url, "$name=$value") }
-        }
-    }
-
-    private val http: OkHttpClient = (baseClient ?: defaultClient())
-        .newBuilder()
-        .cookieJar(cookieJar)
-        .build()
+    private val http: OkHttpClient =
+        (baseClient ?: defaultClient())
+            .newBuilder()
+            .cookieJar(cookieJar)
+            .build()
 
     @Volatile
     private var loggedIn = false
@@ -71,42 +76,79 @@ class PortalClient(
      * запрашиваются каждые несколько секунд. Без кэша на каждый снимок
      * приходилось бы дёргать `url.html`.
      */
-    private data class CachedStream(val url: String, val fetchedAt: Long)
+    private data class CachedStream(
+        val url: String,
+        val fetchedAt: Long,
+    )
 
     private val streamCache = ConcurrentHashMap<String, CachedStream>()
 
-    suspend fun loadCameras(): List<RemoteCamera> = withContext(Dispatchers.IO) {
-        ensureLoggedIn()
-        val url = base.newBuilder()
-            .addPathSegments("account/view.html")
-            .apply { if (config.objectId > 0) addQueryParameter("object", config.objectId.toString()) }
-            .build()
+    suspend fun loadCameras(): List<RemoteCamera> =
+        withContext(Dispatchers.IO) {
+            ensureLoggedIn()
+            val url =
+                base
+                    .newBuilder()
+                    .addPathSegments("account/view.html")
+                    .apply { if (config.objectId > 0) addQueryParameter("object", config.objectId.toString()) }
+                    .build()
 
-        var html = execute(Request.Builder().url(url).get().build())
-        if (looksLikeLoginPage(html)) {
-            login()
-            html = execute(Request.Builder().url(url).get().build())
+            var html =
+                execute(
+                    Request
+                        .Builder()
+                        .url(url)
+                        .get()
+                        .build(),
+                )
+            if (looksLikeLoginPage(html)) {
+                login()
+                html =
+                    execute(
+                        Request
+                            .Builder()
+                            .url(url)
+                            .get()
+                            .build(),
+                    )
+            }
+            parseCameras(html)
         }
-        parseCameras(html)
-    }
 
     /**
      * Все объекты, доступные в личном кабинете.
      * Список ссылок лежит в боковом меню страницы `/account/view.html`.
      */
-    suspend fun loadObjects(): List<PortalObject> = withContext(Dispatchers.IO) {
-        ensureLoggedIn()
-        val url = base.newBuilder()
-            .addPathSegments("account/view.html")
-            .build()
+    suspend fun loadObjects(): List<PortalObject> =
+        withContext(Dispatchers.IO) {
+            ensureLoggedIn()
+            val url =
+                base
+                    .newBuilder()
+                    .addPathSegments("account/view.html")
+                    .build()
 
-        var html = execute(Request.Builder().url(url).get().build())
-        if (looksLikeLoginPage(html)) {
-            login()
-            html = execute(Request.Builder().url(url).get().build())
+            var html =
+                execute(
+                    Request
+                        .Builder()
+                        .url(url)
+                        .get()
+                        .build(),
+                )
+            if (looksLikeLoginPage(html)) {
+                login()
+                html =
+                    execute(
+                        Request
+                            .Builder()
+                            .url(url)
+                            .get()
+                            .build(),
+                    )
+            }
+            parseObjects(html)
         }
-        parseObjects(html)
-    }
 
     /**
      * Возвращает все камеры объекта.
@@ -115,25 +157,32 @@ class PortalClient(
      * портала переключать не нужно (и выбранный объект на сайте не меняется).
      * Список отдаётся постранично: `page`, `pageSize`, `searchText`.
      */
-    suspend fun loadObjectCameras(objectId: String, pageSize: Int = 500): List<RemoteCamera> =
+    suspend fun loadObjectCameras(
+        objectId: String,
+        pageSize: Int = 500,
+    ): List<RemoteCamera> =
         withContext(Dispatchers.IO) {
             ensureLoggedIn()
 
             val result = LinkedHashMap<String, RemoteCamera>()
             var page = 1
             while (page <= MAX_CAMERA_PAGES) {
-                val pageUrl = base.newBuilder()
-                    .addPathSegments("account/default/cameras")
-                    .addQueryParameter("object", objectId)
-                    .addQueryParameter("page", page.toString())
-                    .addQueryParameter("pageSize", pageSize.toString())
-                    .addQueryParameter("searchText", "")
-                    .build()
-                val request = Request.Builder()
-                    .url(pageUrl)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .get()
-                    .build()
+                val pageUrl =
+                    base
+                        .newBuilder()
+                        .addPathSegments("account/default/cameras")
+                        .addQueryParameter("object", objectId)
+                        .addQueryParameter("page", page.toString())
+                        .addQueryParameter("pageSize", pageSize.toString())
+                        .addQueryParameter("searchText", "")
+                        .build()
+                val request =
+                    Request
+                        .Builder()
+                        .url(pageUrl)
+                        .header("X-Requested-With", "XMLHttpRequest")
+                        .get()
+                        .build()
 
                 var body = execute(request)
                 if (looksLikeLoginPage(body)) {
@@ -160,47 +209,58 @@ class PortalClient(
             result.values.toList()
         }
 
-    suspend fun streamUrl(cameraId: String, forceRefresh: Boolean = false): String = withContext(Dispatchers.IO) {
-        val now = System.currentTimeMillis()
-        if (!forceRefresh) {
-            streamCache[cameraId]?.let { cached ->
-                if (now - cached.fetchedAt < STREAM_TTL_MS) return@withContext cached.url
+    suspend fun streamUrl(
+        cameraId: String,
+        forceRefresh: Boolean = false,
+    ): String =
+        withContext(Dispatchers.IO) {
+            val now = System.currentTimeMillis()
+            if (!forceRefresh) {
+                streamCache[cameraId]?.let { cached ->
+                    if (now - cached.fetchedAt < STREAM_TTL_MS) return@withContext cached.url
+                }
             }
+
+            ensureLoggedIn()
+            val url =
+                base
+                    .newBuilder()
+                    .addPathSegments("account/camera/$cameraId/url.html")
+                    .build()
+            val request =
+                Request
+                    .Builder()
+                    .url(url)
+                    .header("X-Requested-With", "XMLHttpRequest")
+                    .get()
+                    .build()
+
+            var body = execute(request)
+            if (looksLikeLoginPage(body) || body.isBlank()) {
+                login()
+                body = execute(request)
+            }
+
+            val json = JSONObject(body)
+            if (json.optBoolean("Error")) {
+                throw IOException(json.optString("ErrorMessage", "Портал вернул ошибку"))
+            }
+            val streamUrl =
+                json.optString("URL").takeIf { it.isNotBlank() }
+                    ?: throw IOException("Портал не вернул URL потока")
+
+            streamCache[cameraId] = CachedStream(streamUrl, System.currentTimeMillis())
+            streamUrl
         }
-
-        ensureLoggedIn()
-        val url = base.newBuilder()
-            .addPathSegments("account/camera/$cameraId/url.html")
-            .build()
-        val request = Request.Builder()
-            .url(url)
-            .header("X-Requested-With", "XMLHttpRequest")
-            .get()
-            .build()
-
-        var body = execute(request)
-        if (looksLikeLoginPage(body) || body.isBlank()) {
-            login()
-            body = execute(request)
-        }
-
-        val json = JSONObject(body)
-        if (json.optBoolean("Error")) {
-            throw IOException(json.optString("ErrorMessage", "Портал вернул ошибку"))
-        }
-        val streamUrl = json.optString("URL").takeIf { it.isNotBlank() }
-            ?: throw IOException("Портал не вернул URL потока")
-
-        streamCache[cameraId] = CachedStream(streamUrl, System.currentTimeMillis())
-        streamUrl
-    }
 
     /**
      * Ссылка на одиночный JPEG-кадр камеры.
      * Портал отдаёт его по тому же токену, что и поток, но по пути `/jh/`.
      */
-    suspend fun snapshotUrl(cameraId: String, forceRefresh: Boolean = false): String =
-        streamUrl(cameraId, forceRefresh).replace("/rtsp/", "/jh/")
+    suspend fun snapshotUrl(
+        cameraId: String,
+        forceRefresh: Boolean = false,
+    ): String = streamUrl(cameraId, forceRefresh).replace("/rtsp/", "/jh/")
 
     private fun ensureLoggedIn() {
         if (!loggedIn) login()
@@ -208,15 +268,24 @@ class PortalClient(
 
     private fun login() {
         val url = base.newBuilder().addPathSegments("login").build()
-        val form = FormBody.Builder()
-            .add("yform_userForm", "1")
-            .add("User[Login]", config.login)
-            .add("User[Password]", config.password)
-            .add("User[Remember]", "1")
-            .add("submit", "Войти")
-            .build()
+        val form =
+            FormBody
+                .Builder()
+                .add("yform_userForm", "1")
+                .add("User[Login]", config.login)
+                .add("User[Password]", config.password)
+                .add("User[Remember]", "1")
+                .add("submit", "Войти")
+                .build()
 
-        val body = execute(Request.Builder().url(url).post(form).build())
+        val body =
+            execute(
+                Request
+                    .Builder()
+                    .url(url)
+                    .post(form)
+                    .build(),
+            )
         if (looksLikeLoginPage(body)) {
             throw IOException("Не удалось войти в личный кабинет: проверьте логин и пароль")
         }
@@ -232,20 +301,21 @@ class PortalClient(
         }
     }
 
-    private fun looksLikeLoginPage(html: String): Boolean =
-        html.contains("Вход в Личный кабинет") || html.contains("id=\"userForm\"")
+    private fun looksLikeLoginPage(html: String): Boolean = html.contains("Вход в Личный кабинет") || html.contains("id=\"userForm\"")
 
     private fun parseCameras(html: String): List<RemoteCamera> {
-        val arrayText = extractCamerasArray(html)
-            ?: throw IOException("Не удалось найти список камер на странице портала")
+        val arrayText =
+            extractCamerasArray(html)
+                ?: throw IOException("Не удалось найти список камер на странице портала")
         val array = JSONArray(arrayText)
         val result = mutableListOf<RemoteCamera>()
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
-            result += RemoteCamera(
-                id = item.optString("ID"),
-                name = item.optString("Name", "Камера ${i + 1}"),
-            )
+            result +=
+                RemoteCamera(
+                    id = item.optString("ID"),
+                    name = item.optString("Name", "Камера ${i + 1}"),
+                )
         }
         return result
     }
@@ -266,17 +336,18 @@ class PortalClient(
         return result.values.toList()
     }
 
-    private fun htmlToText(raw: String): String = raw
-        .replace(TAG_REGEX, " ")
-        .replace("&nbsp;", " ")
-        .replace("&quot;", "\"")
-        .replace("&#039;", "'")
-        .replace("&#39;", "'")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&amp;", "&")
-        .replace(WHITESPACE_REGEX, " ")
-        .trim()
+    private fun htmlToText(raw: String): String =
+        raw
+            .replace(TAG_REGEX, " ")
+            .replace("&nbsp;", " ")
+            .replace("&quot;", "\"")
+            .replace("&#039;", "'")
+            .replace("&#39;", "'")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&amp;", "&")
+            .replace(WHITESPACE_REGEX, " ")
+            .trim()
 
     /**
      * Достаёт JSON-массив из JS-кода страницы: `'cameras': [ ... ],`.
@@ -284,9 +355,11 @@ class PortalClient(
      * поэтому считаем баланс скобок с учётом строк и экранирования.
      */
     private fun extractCamerasArray(html: String): String? {
-        val marker = html.indexOf("'cameras'")
-            .takeIf { it >= 0 }
-            ?: html.indexOf("\"cameras\"")
+        val marker =
+            html
+                .indexOf("'cameras'")
+                .takeIf { it >= 0 }
+                ?: html.indexOf("\"cameras\"")
         if (marker < 0) return null
 
         val start = html.indexOf('[', marker)
@@ -306,8 +379,14 @@ class PortalClient(
                 continue
             }
             when (c) {
-                '"' -> inString = true
-                '[' -> depth++
+                '"' -> {
+                    inString = true
+                }
+
+                '[' -> {
+                    depth++
+                }
+
                 ']' -> {
                     depth--
                     if (depth == 0) return html.substring(start, i + 1)
@@ -324,16 +403,19 @@ class PortalClient(
         /** Предохранитель от бесконечной пагинации списка камер. */
         const val MAX_CAMERA_PAGES = 50
 
-        val OBJECT_LINK_REGEX = Regex(
-            pattern = """<a[^>]+href\s*=\s*"([^"]*view\.html\?object=(\d+)[^"]*)"[^>]*>(.*?)</a>""",
-            options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
-        )
+        val OBJECT_LINK_REGEX =
+            Regex(
+                pattern = """<a[^>]+href\s*=\s*"([^"]*view\.html\?object=(\d+)[^"]*)"[^>]*>(.*?)</a>""",
+                options = setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+            )
         val TAG_REGEX = Regex("<[^>]+>")
         val WHITESPACE_REGEX = Regex("\\s+")
 
-        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .build()
+        fun defaultClient(): OkHttpClient =
+            OkHttpClient
+                .Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(30, TimeUnit.SECONDS)
+                .build()
     }
 }

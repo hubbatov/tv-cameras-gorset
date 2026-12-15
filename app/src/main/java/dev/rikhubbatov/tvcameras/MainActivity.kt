@@ -7,7 +7,6 @@ import dev.rikhubbatov.tvcameras.ui.DashboardScreen
 import dev.rikhubbatov.tvcameras.ui.theme.TvCamerasTheme
 
 class MainActivity : ComponentActivity() {
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {

@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,7 +42,10 @@ import kotlinx.coroutines.launch
  *
  * `"Скворцова-Степанова ул., д. 15 [Калитка правая]"` → `"Калитка правая"`.
  */
-internal fun cameraShortName(name: String, objectName: String): String {
+internal fun cameraShortName(
+    name: String,
+    objectName: String,
+): String {
     // Скобки: «… д. 15 [Калитка правая]» → «Калитка правая».
     val open = name.indexOf('[')
     val close = name.lastIndexOf(']')
@@ -65,9 +67,11 @@ internal fun cameraShortName(name: String, objectName: String): String {
         pos = index + word.length
     }
 
-    val label = name.substring(pos)
-        .trimStart(' ', ',', '.', '-', '—', ':', ';')
-        .trim()
+    val label =
+        name
+            .substring(pos)
+            .trimStart(' ', ',', '.', '-', '—', ':', ';')
+            .trim()
     return label.ifBlank { name.trim() }
 }
 
@@ -88,25 +92,28 @@ internal fun FocusPill(
     Text(
         text = text,
         style = MaterialTheme.typography.labelLarge,
-        color = when {
-            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-            focused -> Color.White
-            else -> MaterialTheme.colorScheme.onSurfaceVariant
-        },
-        modifier = modifier
-            .clip(shape)
-            .background(
-                if (focused && enabled) MaterialTheme.colorScheme.primary
-                else Color(0xFF20202A)
-            )
-            .border(
-                width = 2.dp,
-                color = if (focused && enabled) MaterialTheme.colorScheme.primary else Color(0xFF2E2E3A),
-                shape = shape,
-            )
-            .onFocusChanged { focused = it.isFocused && enabled }
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+        color =
+            when {
+                !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                focused -> Color.White
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        modifier =
+            modifier
+                .clip(shape)
+                .background(
+                    if (focused && enabled) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        Color(0xFF20202A)
+                    },
+                ).border(
+                    width = 2.dp,
+                    color = if (focused && enabled) MaterialTheme.colorScheme.primary else Color(0xFF2E2E3A),
+                    shape = shape,
+                ).onFocusChanged { focused = it.isFocused && enabled }
+                .clickable(enabled = enabled, onClick = onClick)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
     )
 }
 
@@ -124,20 +131,22 @@ internal fun IconPill(
     var focused by remember { mutableStateOf(false) }
 
     Box(
-        modifier = modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(
-                if (focused) MaterialTheme.colorScheme.primary
-                else Color(0xFF20202A)
-            )
-            .border(
-                width = 2.dp,
-                color = if (focused) MaterialTheme.colorScheme.primary else Color(0xFF2E2E3A),
-                shape = CircleShape,
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick),
+        modifier =
+            modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(
+                    if (focused) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        Color(0xFF20202A)
+                    },
+                ).border(
+                    width = 2.dp,
+                    color = if (focused) MaterialTheme.colorScheme.primary else Color(0xFF2E2E3A),
+                    shape = CircleShape,
+                ).onFocusChanged { focused = it.isFocused }
+                .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -169,20 +178,22 @@ internal fun Modifier.tvPressable(
     return this
         .focusable()
         .onPreviewKeyEvent { event ->
-            val isCenter = event.key == Key.DirectionCenter ||
-                event.key == Key.Enter ||
-                event.key == Key.NumPadEnter
+            val isCenter =
+                event.key == Key.DirectionCenter ||
+                    event.key == Key.Enter ||
+                    event.key == Key.NumPadEnter
             if (!isCenter) return@onPreviewKeyEvent false
 
             when (event.type) {
                 KeyEventType.KeyDown -> {
                     if (holdJob == null) {
                         longClickFired = false
-                        holdJob = scope.launch {
-                            delay(holdMs)
-                            longClickFired = true
-                            onLongClick()
-                        }
+                        holdJob =
+                            scope.launch {
+                                delay(holdMs)
+                                longClickFired = true
+                                onLongClick()
+                            }
                     }
                     true
                 }
@@ -195,10 +206,11 @@ internal fun Modifier.tvPressable(
                     true
                 }
 
-                else -> false
+                else -> {
+                    false
+                }
             }
-        }
-        .pointerInput(Unit) {
+        }.pointerInput(Unit) {
             detectTapGestures(
                 onTap = { onClick() },
                 onLongPress = { onLongClick() },

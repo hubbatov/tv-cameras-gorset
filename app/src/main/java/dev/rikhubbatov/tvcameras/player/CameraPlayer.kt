@@ -87,33 +87,37 @@ fun CameraPlayer(
 
     var errorMessage by remember(url) { mutableStateOf<String?>(null) }
 
-    val player = remember(url) {
-        ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(context))
-            .build()
-            .apply {
-                setMediaSource(buildMediaSource(context, url))
-                prepare()
-                volume = if (muted) 0f else 1f
-                repeatMode = Player.REPEAT_MODE_ONE
-                playWhenReady = true
-            }
-    }
+    val player =
+        remember(url) {
+            ExoPlayer
+                .Builder(context)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(context))
+                .build()
+                .apply {
+                    setMediaSource(buildMediaSource(context, url))
+                    prepare()
+                    volume = if (muted) 0f else 1f
+                    repeatMode = Player.REPEAT_MODE_ONE
+                    playWhenReady = true
+                }
+        }
 
     DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                errorMessage = buildString {
-                    append(error.errorCodeName)
-                    error.message?.let { append(": ").append(it) }
+        val listener =
+            object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    errorMessage =
+                        buildString {
+                            append(error.errorCodeName)
+                            error.message?.let { append(": ").append(it) }
+                        }
+                    onError()
                 }
-                onError()
-            }
 
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_READY) errorMessage = null
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY) errorMessage = null
+                }
             }
-        }
         player.addListener(listener)
         onDispose {
             player.removeListener(listener)
@@ -126,13 +130,14 @@ fun CameraPlayer(
     }
 
     DisposableEffect(lifecycleOwner, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_STOP -> player.pause()
-                Lifecycle.Event.ON_START -> player.play()
-                else -> Unit
+        val observer =
+            LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> player.pause()
+                    Lifecycle.Event.ON_START -> player.play()
+                    else -> Unit
+                }
             }
-        }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
@@ -158,9 +163,10 @@ fun CameraPlayer(
 
         errorMessage?.let { message ->
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xCC000000)),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0xCC000000)),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -186,19 +192,27 @@ fun CameraPlayer(
 }
 
 @OptIn(UnstableApi::class)
-private fun buildMediaSource(context: Context, url: String): MediaSource {
+private fun buildMediaSource(
+    context: Context,
+    url: String,
+): MediaSource {
     val item = MediaItem.fromUri(url)
     return when {
-        url.startsWith("rtsp://", ignoreCase = true) ->
+        url.startsWith("rtsp://", ignoreCase = true) -> {
             RtspMediaSource.Factory().createMediaSource(item)
+        }
 
         // HTTP-FLV: шлюзы портала отдают video/x-flv по ссылке вида http://host:port/rtsp/...
-        url.contains("/rtsp/", ignoreCase = true) || url.endsWith(".flv", ignoreCase = true) ->
-            ProgressiveMediaSource.Factory(
-                DefaultDataSource.Factory(context),
-                DefaultExtractorsFactory(),
-            ).createMediaSource(item)
+        url.contains("/rtsp/", ignoreCase = true) || url.endsWith(".flv", ignoreCase = true) -> {
+            ProgressiveMediaSource
+                .Factory(
+                    DefaultDataSource.Factory(context),
+                    DefaultExtractorsFactory(),
+                ).createMediaSource(item)
+        }
 
-        else -> DefaultMediaSourceFactory(context).createMediaSource(item)
+        else -> {
+            DefaultMediaSourceFactory(context).createMediaSource(item)
+        }
     }
 }

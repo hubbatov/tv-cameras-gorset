@@ -53,13 +53,13 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import dev.rikhubbatov.tvcameras.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.ui.AspectRatioFrameLayout
+import dev.rikhubbatov.tvcameras.R
 import dev.rikhubbatov.tvcameras.data.AppSettings
 import dev.rikhubbatov.tvcameras.data.CameraRepository
 import dev.rikhubbatov.tvcameras.data.PortalClient
@@ -104,8 +104,7 @@ private data class CameraUi(
     val frameError: String? = null,
 ) {
     /** Что показываем на плитке. */
-    fun label(objectName: String): String =
-        title ?: cameraShortName(name, objectName)
+    fun label(objectName: String): String = title ?: cameraShortName(name, objectName)
 }
 
 private data class GridLayout(
@@ -133,9 +132,10 @@ fun DashboardScreen() {
         val config = PortalConfig.load(context)
         if (config == null) {
             // Запасной режим: статический список потоков без снимков.
-            cameras = CameraRepository.load(context).map {
-                CameraUi(id = it.id, name = it.name, streamUrl = it.url.ifBlank { null })
-            }
+            cameras =
+                CameraRepository.load(context).map {
+                    CameraUi(id = it.id, name = it.name, streamUrl = it.url.ifBlank { null })
+                }
             loading = false
             return@LaunchedEffect
         }
@@ -192,17 +192,23 @@ fun DashboardScreen() {
                     continue
                 }
 
-                val frames = coroutineScope {
-                    camerasRef.value.map { camera ->
-                        async(Dispatchers.IO) { camera.id to loadFrame(client, camera.id) }
-                    }.awaitAll()
-                }.toMap()
+                val frames =
+                    coroutineScope {
+                        camerasRef.value
+                            .map { camera ->
+                                async(Dispatchers.IO) { camera.id to loadFrame(client, camera.id) }
+                            }.awaitAll()
+                    }.toMap()
 
-                cameras = cameras.map { camera ->
-                    val frame = frames[camera.id]
-                    if (frame != null) camera.copy(frame = frame, frameError = null)
-                    else camera.copy(frameError = "Нет снимка")
-                }
+                cameras =
+                    cameras.map { camera ->
+                        val frame = frames[camera.id]
+                        if (frame != null) {
+                            camera.copy(frame = frame, frameError = null)
+                        } else {
+                            camera.copy(frameError = "Нет снимка")
+                        }
+                    }
                 delay(SNAPSHOT_INTERVAL_MS)
             }
         }
@@ -247,14 +253,16 @@ fun DashboardScreen() {
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 28.dp, vertical = 16.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 28.dp, vertical = 16.dp),
         ) {
             Header(
                 cameraCount = cameras.size,
@@ -265,46 +273,59 @@ fun DashboardScreen() {
             Spacer(Modifier.height(12.dp))
 
             when {
-                loading -> Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(16.dp))
-                        Text(
-                            text = "Подключаемся к порталу…",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                loading -> {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                            Spacer(Modifier.height(16.dp))
+                            Text(
+                                text = "Подключаемся к порталу…",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
                     }
                 }
 
-                fatalError != null -> ErrorState(
-                    message = fatalError!!,
-                    modifier = Modifier.weight(1f),
-                )
+                fatalError != null -> {
+                    ErrorState(
+                        message = fatalError!!,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
 
-                cameras.isEmpty() -> EmptyState(modifier = Modifier.weight(1f))
+                cameras.isEmpty() -> {
+                    EmptyState(modifier = Modifier.weight(1f))
+                }
 
-                else -> CameraGrid(
-                    cameras = cameras,
-                    objectName = objectName,
-                    snapshotsEnabled = snapshotsEnabled,
-                    onOpen = { fullscreenId = it },
-                )
+                else -> {
+                    CameraGrid(
+                        cameras = cameras,
+                        objectName = objectName,
+                        snapshotsEnabled = snapshotsEnabled,
+                        onOpen = { fullscreenId = it },
+                    )
+                }
             }
         }
     }
 }
 
-private suspend fun loadFrame(client: PortalClient, cameraId: String): ImageBitmap? {
+private suspend fun loadFrame(
+    client: PortalClient,
+    cameraId: String,
+): ImageBitmap? {
     repeat(2) { attempt ->
-        val url = runCatching {
-            client.snapshotUrl(cameraId, forceRefresh = attempt > 0)
-        }.getOrNull() ?: return null
+        val url =
+            runCatching {
+                client.snapshotUrl(cameraId, forceRefresh = attempt > 0)
+            }.getOrNull() ?: return null
         val bitmap = SnapshotFetcher.fetchJpeg(url, targetWidth = 640)
         if (bitmap != null) return bitmap.asImageBitmap()
     }
@@ -362,13 +383,14 @@ private fun Header(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            val subtitle = buildString {
-                if (objectName.isNotBlank()) append(objectName)
-                if (cameraCount > 0) {
-                    if (isNotEmpty()) append(" · ")
-                    append("$cameraCount камер")
+            val subtitle =
+                buildString {
+                    if (objectName.isNotBlank()) append(objectName)
+                    if (cameraCount > 0) {
+                        if (isNotEmpty()) append(" · ")
+                        append("$cameraCount камер")
+                    }
                 }
-            }
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
@@ -442,12 +464,13 @@ private fun CameraGrid(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val gap = 16.dp
-        val layout = chooseGridLayout(
-            count = cameras.size,
-            availableWidth = maxWidth,
-            availableHeight = maxHeight,
-            gap = gap,
-        )
+        val layout =
+            chooseGridLayout(
+                count = cameras.size,
+                availableWidth = maxWidth,
+                availableHeight = maxHeight,
+                gap = gap,
+            )
 
         if (layout.fits) {
             val rows = cameras.chunked(layout.columns)
@@ -457,9 +480,10 @@ private fun CameraGrid(
             ) {
                 rows.forEachIndexed { rowIndex, row ->
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(gap),
                     ) {
                         row.forEachIndexed { columnIndex, camera ->
@@ -468,13 +492,17 @@ private fun CameraGrid(
                                 camera = camera,
                                 label = camera.label(objectName),
                                 snapshotsEnabled = snapshotsEnabled,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .then(
-                                        if (index == 0) Modifier.focusRequester(firstFocus)
-                                        else Modifier
-                                    ),
+                                modifier =
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .then(
+                                            if (index == 0) {
+                                                Modifier.focusRequester(firstFocus)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                                 onClick = { onOpen(camera.id) },
                             )
                         }
@@ -500,9 +528,10 @@ private fun CameraGrid(
                         camera = camera,
                         label = camera.label(objectName),
                         snapshotsEnabled = snapshotsEnabled,
-                        modifier = Modifier.aspectRatio(16f / 9f + 0.12f).then(
-                            if (index == 0) Modifier.focusRequester(firstFocus) else Modifier
-                        ),
+                        modifier =
+                            Modifier.aspectRatio(16f / 9f + 0.12f).then(
+                                if (index == 0) Modifier.focusRequester(firstFocus) else Modifier,
+                            ),
                         onClick = { onOpen(camera.id) },
                     )
                 }
@@ -528,40 +557,49 @@ private fun CameraTile(
     val frame = camera.frame
 
     Column(
-        modifier = modifier
-            .scale(scale)
-            .clip(shape)
-            .background(
-                if (focused) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surface
-            )
-            .border(
-                width = if (focused) 3.dp else 1.dp,
-                color = if (focused) MaterialTheme.colorScheme.primary else Color(0xFF2A2A34),
-                shape = shape,
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(6.dp),
+        modifier =
+            modifier
+                .scale(scale)
+                .clip(shape)
+                .background(
+                    if (focused) {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                ).border(
+                    width = if (focused) 3.dp else 1.dp,
+                    color = if (focused) MaterialTheme.colorScheme.primary else Color(0xFF2A2A34),
+                    shape = shape,
+                ).onFocusChanged { focused = it.isFocused }
+                .clickable(onClick = onClick)
+                .padding(6.dp),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black),
         ) {
             when {
-                frame != null -> Image(
-                    bitmap = frame,
-                    contentDescription = camera.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                frame != null -> {
+                    Image(
+                        bitmap = frame,
+                        contentDescription = camera.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
 
-                !snapshotsEnabled && camera.streamUrl != null -> TileMessage("")
+                !snapshotsEnabled && camera.streamUrl != null -> {
+                    TileMessage("")
+                }
 
-                else -> TileMessage(camera.frameError ?: "Получаем снимок…")
+                else -> {
+                    TileMessage(camera.frameError ?: "Получаем снимок…")
+                }
             }
         }
 
@@ -572,12 +610,13 @@ private fun CameraTile(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (frame != null) Color(0xFF35C759) else Color(0xFF8A8A96)
-                    ),
+                modifier =
+                    Modifier
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (frame != null) Color(0xFF35C759) else Color(0xFF8A8A96),
+                        ),
             )
             Spacer(Modifier.width(8.dp))
             Text(
@@ -607,15 +646,17 @@ private fun FullscreenCamera(
         // Ссылка от снимков (/jh/) видеопоток уже не открывает,
         // поэтому для фуллскрина всегда запрашиваем свежий токен.
         if (attempt == 0 && url != null) return@LaunchedEffect
-        val backoff = when (attempt) {
-            0 -> 0L
-            1 -> 2_000L
-            2 -> 5_000L
-            else -> 10_000L
-        }
+        val backoff =
+            when (attempt) {
+                0 -> 0L
+                1 -> 2_000L
+                2 -> 5_000L
+                else -> 10_000L
+            }
         if (backoff > 0) delay(backoff)
-        val fetched = client
-            ?.let { runCatching { it.streamUrl(camera.id, forceRefresh = true) }.getOrNull() }
+        val fetched =
+            client
+                ?.let { runCatching { it.streamUrl(camera.id, forceRefresh = true) }.getOrNull() }
         if (fetched != null) {
             url = fetched
             error = null
@@ -626,9 +667,10 @@ private fun FullscreenCamera(
 
     val currentUrl = url
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black),
     ) {
         if (currentUrl != null) {
             CameraPlayer(
@@ -641,9 +683,10 @@ private fun FullscreenCamera(
             )
         } else {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -659,15 +702,15 @@ private fun FullscreenCamera(
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color(0xCC000000), Color(0x00000000))
-                    )
-                )
-                .padding(horizontal = 32.dp, vertical = 24.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xCC000000), Color(0x00000000)),
+                        ),
+                    ).padding(horizontal = 32.dp, vertical = 24.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -697,7 +740,10 @@ private fun TileMessage(text: String) {
 }
 
 @Composable
-private fun ErrorState(message: String, modifier: Modifier = Modifier) {
+private fun ErrorState(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.Center,

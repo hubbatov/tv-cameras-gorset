@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItems
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +59,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItems
 
 private enum class SettingsStep { Objects, Cameras }
 
@@ -103,7 +103,7 @@ fun SettingsScreen(
     // выбора, чтобы можно было переименовать камеру до её выбора.
     var titles by remember {
         mutableStateOf(
-            currentSelection.mapNotNull { camera -> camera.title?.let { camera.id to it } }.toMap()
+            currentSelection.mapNotNull { camera -> camera.title?.let { camera.id to it } }.toMap(),
         )
     }
     var renaming by remember { mutableStateOf<RemoteCamera?>(null) }
@@ -122,9 +122,10 @@ fun SettingsScreen(
             try {
                 thumbSemaphore.withPermit {
                     repeat(2) { attempt ->
-                        val url = runCatching {
-                            client.snapshotUrl(camera.id, forceRefresh = attempt > 0)
-                        }.getOrNull()
+                        val url =
+                            runCatching {
+                                client.snapshotUrl(camera.id, forceRefresh = attempt > 0)
+                            }.getOrNull()
                         val bitmap = url?.let { SnapshotFetcher.fetchJpeg(it, THUMB_WIDTH_PX) }
                         if (bitmap != null) {
                             if (thumbs.size >= MAX_THUMBS) {
@@ -186,11 +187,12 @@ fun SettingsScreen(
     }
 
     fun toggle(camera: RemoteCamera) {
-        selection = if (selection.any { it.id == camera.id }) {
-            selection.filterNot { it.id == camera.id }
-        } else {
-            selection + SavedCamera(id = camera.id, name = camera.name, title = titles[camera.id])
-        }
+        selection =
+            if (selection.any { it.id == camera.id }) {
+                selection.filterNot { it.id == camera.id }
+            } else {
+                selection + SavedCamera(id = camera.id, name = camera.name, title = titles[camera.id])
+            }
     }
 
     LaunchedEffect(Unit) { loadObjects() }
@@ -200,14 +202,16 @@ fun SettingsScreen(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 32.dp, vertical = 20.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 32.dp, vertical = 20.dp),
         ) {
             SettingsHeader(
                 step = step,
@@ -222,29 +226,33 @@ fun SettingsScreen(
             Spacer(Modifier.height(16.dp))
 
             when (step) {
-                SettingsStep.Objects -> ObjectsStep(
-                    objects = objects,
-                    loading = objectsLoading,
-                    error = objectsError,
-                    currentObjectId = currentObjectId,
-                    onRetry = ::loadObjects,
-                    onPick = { loadCameras(it) },
-                )
+                SettingsStep.Objects -> {
+                    ObjectsStep(
+                        objects = objects,
+                        loading = objectsLoading,
+                        error = objectsError,
+                        currentObjectId = currentObjectId,
+                        onRetry = ::loadObjects,
+                        onPick = { loadCameras(it) },
+                    )
+                }
 
-                SettingsStep.Cameras -> CamerasStep(
-                    cameras = cameras,
-                    objectName = selectedObject?.name.orEmpty(),
-                    loading = camerasLoading,
-                    error = camerasError,
-                    selection = selection,
-                    titles = titles,
-                    thumbs = thumbs,
-                    thumbsFailed = thumbsFailed,
-                    onRetry = { selectedObject?.let { loadCameras(it) } },
-                    onToggle = ::toggle,
-                    onNeedThumb = ::requestThumb,
-                    onRename = { renaming = it },
-                )
+                SettingsStep.Cameras -> {
+                    CamerasStep(
+                        cameras = cameras,
+                        objectName = selectedObject?.name.orEmpty(),
+                        loading = camerasLoading,
+                        error = camerasError,
+                        selection = selection,
+                        titles = titles,
+                        thumbs = thumbs,
+                        thumbsFailed = thumbsFailed,
+                        onRetry = { selectedObject?.let { loadCameras(it) } },
+                        onToggle = ::toggle,
+                        onNeedThumb = ::requestThumb,
+                        onRename = { renaming = it },
+                    )
+                }
             }
         }
 
@@ -254,29 +262,33 @@ fun SettingsScreen(
             // Фон не закрывает диалог по OK: долгое нажатие на плитке
             // отпускается уже поверх диалога и мгновенно его закрывало.
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xCC000000)),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0xCC000000)),
                 contentAlignment = Alignment.Center,
             ) {
                 RenameDialog(
-                    initial = titles[renameTarget.id]
-                        ?: cameraShortName(renameTarget.name, selectedObject?.name.orEmpty()),
+                    initial =
+                        titles[renameTarget.id]
+                            ?: cameraShortName(renameTarget.name, selectedObject?.name.orEmpty()),
                     cameraName = renameTarget.name,
                     onDismiss = { renaming = null },
                     onConfirm = { newTitle ->
-                        titles = if (newTitle.isBlank()) {
-                            titles - renameTarget.id
-                        } else {
-                            titles + (renameTarget.id to newTitle)
-                        }
-                        selection = selection.map { camera ->
-                            if (camera.id == renameTarget.id) {
-                                camera.copy(title = newTitle.takeIf { it.isNotBlank() })
+                        titles =
+                            if (newTitle.isBlank()) {
+                                titles - renameTarget.id
                             } else {
-                                camera
+                                titles + (renameTarget.id to newTitle)
                             }
-                        }
+                        selection =
+                            selection.map { camera ->
+                                if (camera.id == renameTarget.id) {
+                                    camera.copy(title = newTitle.takeIf { it.isNotBlank() })
+                                } else {
+                                    camera
+                                }
+                            }
                         renaming = null
                     },
                 )
@@ -305,11 +317,12 @@ private fun SettingsHeader(
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
-                text = when {
-                    step == SettingsStep.Objects -> "Выберите объект"
-                    objectName != null -> "$objectName · выбрано $selectionCount"
-                    else -> "Выбор камер"
-                },
+                text =
+                    when {
+                        step == SettingsStep.Objects -> "Выберите объект"
+                        objectName != null -> "$objectName · выбрано $selectionCount"
+                        else -> "Выбор камер"
+                    },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -347,11 +360,17 @@ private fun ObjectsStep(
     onPick: (PortalObject) -> Unit,
 ) {
     when {
-        loading -> SettingsMessage("Загружаем список объектов…", spinner = true)
+        loading -> {
+            SettingsMessage("Загружаем список объектов…", spinner = true)
+        }
 
-        error != null -> SettingsError(message = error, onRetry = onRetry)
+        error != null -> {
+            SettingsError(message = error, onRetry = onRetry)
+        }
 
-        objects.isEmpty() -> SettingsMessage("Портал не вернул список объектов")
+        objects.isEmpty() -> {
+            SettingsMessage("Портал не вернул список объектов")
+        }
 
         else -> {
             val firstFocus = remember { FocusRequester() }
@@ -390,21 +409,23 @@ private fun ObjectCard(
     val shape = RoundedCornerShape(12.dp)
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(
-                if (focused) MaterialTheme.colorScheme.surfaceVariant
-                else MaterialTheme.colorScheme.surface
-            )
-            .border(
-                width = if (focused) 2.dp else 1.dp,
-                color = if (focused) MaterialTheme.colorScheme.primary else Color(0xFF26262F),
-                shape = shape,
-            )
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(
+                    if (focused) {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.surface
+                    },
+                ).border(
+                    width = if (focused) 2.dp else 1.dp,
+                    color = if (focused) MaterialTheme.colorScheme.primary else Color(0xFF26262F),
+                    shape = shape,
+                ).onFocusChanged { focused = it.isFocused }
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -442,11 +463,17 @@ private fun CamerasStep(
     onRename: (RemoteCamera) -> Unit,
 ) {
     when {
-        loading -> SettingsMessage("Загружаем камеры…", spinner = true)
+        loading -> {
+            SettingsMessage("Загружаем камеры…", spinner = true)
+        }
 
-        error != null -> SettingsError(message = error, onRetry = onRetry)
+        error != null -> {
+            SettingsError(message = error, onRetry = onRetry)
+        }
 
-        cameras.isEmpty() -> SettingsMessage("На этом объекте нет камер")
+        cameras.isEmpty() -> {
+            SettingsMessage("На этом объекте нет камер")
+        }
 
         else -> {
             val firstFocus = remember { FocusRequester() }
@@ -506,47 +533,62 @@ private fun CameraSelectTile(
     val shape = RoundedCornerShape(10.dp)
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(16f / 9f)
-            .scale(scale)
-            .clip(shape)
-            .background(Color(0xFF101014))
-            .border(
-                width = if (focused) 3.dp else if (selected) 2.dp else 1.dp,
-                color = when {
-                    focused -> MaterialTheme.colorScheme.primary
-                    selected -> Color(0xFF35C759)
-                    else -> Color(0xFF2A2A34)
-                },
-                shape = shape,
-            )
-            .onFocusChanged { focused = it.isFocused }
-            // Короткое нажатие — выбрать камеру, долгое — сменить подпись.
-            .tvPressable(onClick = onClick, onLongClick = onLongClick),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .scale(scale)
+                .clip(shape)
+                .background(Color(0xFF101014))
+                .border(
+                    width =
+                        if (focused) {
+                            3.dp
+                        } else if (selected) {
+                            2.dp
+                        } else {
+                            1.dp
+                        },
+                    color =
+                        when {
+                            focused -> MaterialTheme.colorScheme.primary
+                            selected -> Color(0xFF35C759)
+                            else -> Color(0xFF2A2A34)
+                        },
+                    shape = shape,
+                ).onFocusChanged { focused = it.isFocused }
+                // Короткое нажатие — выбрать камеру, долгое — сменить подпись.
+                .tvPressable(onClick = onClick, onLongClick = onLongClick),
     ) {
         when {
-            frame != null -> Image(
-                bitmap = frame,
-                contentDescription = camera.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
+            frame != null -> {
+                Image(
+                    bitmap = frame,
+                    contentDescription = camera.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
-            failed -> TileHint("Нет снимка")
+            failed -> {
+                TileHint("Нет снимка")
+            }
 
-            else -> TileHint("Загружаем…")
+            else -> {
+                TileHint("Загружаем…")
+            }
         }
 
         // Затемнение снизу, чтобы имя читалось на любом кадре.
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color(0x00000000), Color(0xCC000000)),
-                    )
-                ),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Transparent, Color(0x00000000), Color(0xCC000000)),
+                        ),
+                    ),
         )
 
         Text(
@@ -555,25 +597,27 @@ private fun CameraSelectTile(
             color = Color.White,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(horizontal = 8.dp, vertical = 6.dp)
-                .padding(end = if (selected) 34.dp else 0.dp),
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(end = if (selected) 34.dp else 0.dp),
         )
 
         // Отметка выбора.
         Box(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(6.dp)
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(if (selected) Color(0xFF35C759) else Color(0x99000000))
-                .border(
-                    width = 2.dp,
-                    color = if (selected) Color(0xFF35C759) else Color(0xFFBBBBD0),
-                    shape = CircleShape,
-                ),
+            modifier =
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp)
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(if (selected) Color(0xFF35C759) else Color(0x99000000))
+                    .border(
+                        width = 2.dp,
+                        color = if (selected) Color(0xFF35C759) else Color(0xFFBBBBD0),
+                        shape = CircleShape,
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -588,12 +632,13 @@ private fun CameraSelectTile(
         // Порядок плитки на главном экране.
         if (selected) {
             Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color(0xCC000000))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xCC000000))
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
                 Text(
                     text = "№$order",
@@ -622,7 +667,10 @@ private fun TileHint(text: String) {
 }
 
 @Composable
-private fun SettingsMessage(text: String, spinner: Boolean = false) {
+private fun SettingsMessage(
+    text: String,
+    spinner: Boolean = false,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
@@ -643,7 +691,10 @@ private fun SettingsMessage(text: String, spinner: Boolean = false) {
 }
 
 @Composable
-private fun SettingsError(message: String, onRetry: () -> Unit) {
+private fun SettingsError(
+    message: String,
+    onRetry: () -> Unit,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,

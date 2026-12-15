@@ -13,7 +13,6 @@ import java.io.File
  * 2. `assets/cameras.json` — конфиг по умолчанию внутри APK.
  */
 object CameraRepository {
-
     fun load(context: Context): List<Camera> {
         val raw = readConfig(context) ?: return emptyList()
         return runCatching { parse(raw) }.getOrDefault(emptyList())
@@ -25,7 +24,10 @@ object CameraRepository {
             runCatching { override.readText() }.getOrNull()?.let { return it }
         }
         return runCatching {
-            context.assets.open("cameras.json").bufferedReader().use { it.readText() }
+            context.assets
+                .open("cameras.json")
+                .bufferedReader()
+                .use { it.readText() }
         }.getOrNull()
     }
 
@@ -35,12 +37,13 @@ object CameraRepository {
         val cameras = mutableListOf<Camera>()
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
-            cameras += Camera(
-                id = item.optString("id", "cam-$i"),
-                name = item.optString("name", "Камера ${i + 1}"),
-                url = item.optString("url", ""),
-                type = item.optString("type", ""),
-            )
+            cameras +=
+                Camera(
+                    id = item.optString("id", "cam-$i"),
+                    name = item.optString("name", "Камера ${i + 1}"),
+                    url = item.optString("url", ""),
+                    type = item.optString("type", ""),
+                )
         }
         return cameras
     }

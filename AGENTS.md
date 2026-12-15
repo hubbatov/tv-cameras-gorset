@@ -58,6 +58,16 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
+Стиль кода проверяет ktlint (`org.jlleitschuh.gradle.ktlint`), версия — в
+`gradle/libs.versions.toml`. Стиль задаётся `.editorconfig` (4 пробела, LF);
+правило `function-naming` отключено, потому что Compose-функции по соглашению
+пишутся с заглавной буквы. `ktlintCheck` вызывается автоматически перед сборкой:
+
+```bash
+./gradlew ktlintCheck    # проверить
+./gradlew ktlintFormat   # отформатировать (импорты тоже сортирует)
+```
+
 Установка на ТВ (отладка по ADB должна быть включена):
 
 ```bash

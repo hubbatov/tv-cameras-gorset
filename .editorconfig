@@ -13,3 +13,9 @@ indent_size = 2
 
 [*.md]
 trim_trailing_whitespace = false
+
+[*.{kt,kts}]
+# В Compose-коде функции-композаблы пишутся с заглавной буквы
+# (MaterialTheme, Text, DashboardScreen и т.п.) — это официальное
+# соглашение, поэтому стандартное правило именования к ним не применяем.
+ktlint_standard_function-naming = disabled

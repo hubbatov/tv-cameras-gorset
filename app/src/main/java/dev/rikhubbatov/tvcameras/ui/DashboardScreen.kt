@@ -56,6 +56,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import dev.rikhubbatov.tvcameras.R
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.ui.AspectRatioFrameLayout
 import dev.rikhubbatov.tvcameras.data.AppSettings
 import dev.rikhubbatov.tvcameras.data.CameraRepository
@@ -164,6 +167,7 @@ fun DashboardScreen() {
     }
 
     // Снимки кадров: по одному JPEG на камеру каждые несколько секунд.
+    val lifecycleOwner = LocalLifecycleOwner.current
     val portalRef = rememberUpdatedState(portal)
     val camerasRef = rememberUpdatedState(cameras)
     val fullscreenRef = rememberUpdatedState(fullscreenId)
@@ -172,30 +176,35 @@ fun DashboardScreen() {
 
     LaunchedEffect(cameraIds, snapshotsEnabled) {
         if (!snapshotsEnabled || cameraIds.isEmpty()) return@LaunchedEffect
-        while (isActive) {
-            val client = portalRef.value
-            if (client == null) {
-                delay(2_000)
-                continue
-            }
-            // В фуллскрине и настройках снимки не нужны: не занимаем канал.
-            if (fullscreenRef.value != null || settingsRef.value) {
-                delay(1_000)
-                continue
-            }
+        // Снимки нужны только когда экран виден. При паузе/стопе цикл
+        // останавливается: иначе приложение продолжает тянуть JPEG в фоне,
+        // нагружая CPU и трафик, хотя пользователь ушёл с дашборда.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                val client = portalRef.value
+                if (client == null) {
+                    delay(2_000)
+                    continue
+                }
+                // В фуллскрине и настройках снимки не нужны: не занимаем канал.
+                if (fullscreenRef.value != null || settingsRef.value) {
+                    delay(1_000)
+                    continue
+                }
 
-            val frames = coroutineScope {
-                camerasRef.value.map { camera ->
-                    async(Dispatchers.IO) { camera.id to loadFrame(client, camera.id) }
-                }.awaitAll()
-            }.toMap()
+                val frames = coroutineScope {
+                    camerasRef.value.map { camera ->
+                        async(Dispatchers.IO) { camera.id to loadFrame(client, camera.id) }
+                    }.awaitAll()
+                }.toMap()
 
-            cameras = cameras.map { camera ->
-                val frame = frames[camera.id]
-                if (frame != null) camera.copy(frame = frame, frameError = null)
-                else camera.copy(frameError = "Нет снимка")
+                cameras = cameras.map { camera ->
+                    val frame = frames[camera.id]
+                    if (frame != null) camera.copy(frame = frame, frameError = null)
+                    else camera.copy(frameError = "Нет снимка")
+                }
+                delay(SNAPSHOT_INTERVAL_MS)
             }
-            delay(SNAPSHOT_INTERVAL_MS)
         }
     }
 
@@ -385,10 +394,15 @@ private fun Header(
 @Composable
 private fun Clock() {
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(Unit) {
-        while (true) {
-            delay(1_000)
-            now = System.currentTimeMillis()
+        // Часы тикают только пока экран виден: тиканье в фоне будит
+        // main-поток каждую секунду без всякой пользы.
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(1_000)
+                now = System.currentTimeMillis()
+            }
         }
     }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
